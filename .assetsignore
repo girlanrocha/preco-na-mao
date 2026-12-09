@@ -1,0 +1,15 @@
+worker.js
+backend.mjs
+admin.html
+image-server.mjs
+photo-client.js
+wrangler.json
+wrangler.jsonc
+wrangler.toml
+*.sql
+*.zip
+*.txt
+node_modules/
+tests/
+.env*
+.dev.vars*

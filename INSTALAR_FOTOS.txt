@@ -1,0 +1,50 @@
+VP COMPRAS — ENVIO DIRETO DE FOTOS
+
+O QUE MUDA
+O painel permite escolher JPG, PNG ou WebP do celular/computador, ver a prévia e salvar. A preparação da imagem acontece no navegador, sem links manuais.
+
+PADRÃO
+- Saída: 1200 × 800 pixels, horizontal, proporção 3:2.
+- Formato: WebP. Limite de saída: 300 KB (307.200 bytes).
+- Entrada: JPG, PNG ou WebP, até 20 MB e 40 megapixels.
+- Preencher com corte ajustável: recorta sem deformar; dois controles ajustam o enquadramento.
+- Mostrar foto inteira: mantém todo o conteúdo e completa com bordas brancas; útil para logos.
+- Imagens menores são ampliadas; o painel avisa sobre a possível perda de nitidez.
+- As imagens existentes continuam funcionando. Para substituir, edite o cadastro e selecione uma foto.
+- Fotos são enviadas ao clicar em Salvar cadastro. O registro só é salvo se o envio da foto terminar.
+
+ANTES DE PUBLICAR
+1. No Cloudflare, abra R2 Object Storage e crie um bucket chamado exatamente:
+   vp-compras-fotos
+   Se o R2 ainda não estiver ativado, siga a ativação solicitada pela Cloudflare. Não é necessário tornar o bucket público nem habilitar r2.dev. Não ative expiração automática de objetos, pois as fotos publicadas precisam permanecer disponíveis.
+2. Faça uma cópia do Worker e da configuração atuais para poder reverter.
+3. No GitHub, na raiz de girlanrocha/preco-na-mao, substitua worker.js pelo arquivo deste pacote.
+4. Atualize o arquivo Wrangler de configuração existente. Este pacote inclui wrangler.jsonc com os valores informados na conversa e o novo bloco:
+   "r2_buckets": [{"binding":"PHOTOS","bucket_name":"vp-compras-fotos"}]
+   Se o arquivo existente for wrangler.json, copie o conteúdo para ELE; não crie duas configurações. Se houver mudanças no projeto desde a configuração enviada, preserve-as e acrescente apenas o bloco r2_buckets. Preserve também DB, ASSETS e run_worker_first para /admin, /admin/* e /api/*.
+5. Coloque .assetsignore na raiz do repositório. Se já houver um arquivo com esse nome, mescle as linhas do pacote com as existentes. Ele exclui arquivos de configuração/código do upload de arquivos estáticos, mantendo o app.js e os arquivos públicos.
+6. Salve os arquivos num mesmo commit e aguarde a publicação da Cloudflare ficar Pronto. O bucket precisa existir ANTES dessa publicação. A configuração Wrangler cria a vinculação PHOTOS para o bucket existente; não cria o bucket.
+7. Confirme em Workers e Pages > preco-na-mao > Configurações/Associações que PHOTOS aponta para vp-compras-fotos. Mantenha o segredo ADMIN_PASSWORD atual. Nenhuma senha deve ser adicionada ao repositório.
+8. Abra https://vpcompras.com/admin e atualize com Ctrl+Shift+R (no celular, recarregue a página).
+
+TESTE NO SEU SITE
+1. Entre no painel e abra uma empresa.
+2. Em Selecionar foto do celular ou computador, escolha uma imagem.
+3. Confira a prévia, ajuste os controles ou escolha mostrar a foto inteira.
+4. Clique em Salvar cadastro.
+5. Abra a empresa no guia público e confirme a imagem. Reabra o cadastro para confirmar que ela foi salva. Teste também com uma foto vertical no celular.
+6. Se aparecer Configure o armazenamento PHOTOS, confira os passos 1, 4 e 7.
+
+ESCOPO E COMPATIBILIDADE
+Esta atualização muda o Worker (com painel embutido) e sua configuração. Não precisa alterar o banco D1 nem executar SQL. Não precisa substituir index.html, style.css ou app.js. O link administrativo permanece oculto se você já publicou o app.js sem esse link.
+O navegador envia a foto em WebP; arquivos não compatíveis ou imagens inválidas recebem uma mensagem antes de salvar. Fotos HEIC/HEIF precisam ser exportadas como JPG ou PNG.
+O servidor exige login, mesma origem, WebP, dimensões exatas e limite de tamanho. As fotos salvas são entregues publicamente por /api/images/ no próprio domínio, sem senha, para poderem aparecer no guia.
+Substituir ou remover uma foto do cadastro não apaga o arquivo anterior no R2. Isso evita apagar arquivos ainda referenciados; arquivos antigos e eventuais envios sem cadastro concluído permanecem no bucket até uma limpeza posterior.
+Se um service worker antigo estiver instalado, mantenha /admin e /api/* fora de seu cache. Não adicione versões das fotos à configuração de arquivos estáticos: elas são servidas do R2.
+
+VALIDAÇÃO LOCAL
+Foram verificadas a sintaxe do Worker/painel, operações de cadastro e autenticação, bloqueio de upload sem login ou de outra origem, limites de tamanho/formato/dimensões e entrega GET/HEAD/ETag das fotos. SQLite local e armazenamento R2 simulado foram usados nos testes de integração. A interface não foi testada em navegador real nesta atualização; faça o teste de prévia e envio no seu celular após publicar. Não houve publicação automática no Cloudflare da sua conta.
+
+REFERÊNCIAS
+https://developers.cloudflare.com/r2/api/workers/workers-api-reference/
+https://developers.cloudflare.com/workers/static-assets/binding/

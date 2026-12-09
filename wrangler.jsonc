@@ -5,13 +5,24 @@
   "compatibility_date": "2026-10-22",
   "assets": {
     "directory": ".",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/admin",
+      "/admin/*",
+      "/api/*"
+    ]
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "preco-na-mao-db",
       "database_id": "c654efef-22c1-4c71-8382-9af15db34a5c"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "PHOTOS",
+      "bucket_name": "vp-compras-fotos"
     }
   ]
 }
