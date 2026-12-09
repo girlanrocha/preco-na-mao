@@ -1,0 +1,41 @@
+VP COMPRAS — PAINEL ADMINISTRATIVO
+
+Este pacote complementa o HTML e o CSS enviados na conversa. Não é um site novo. Nenhuma alteração foi publicada automaticamente.
+
+ARQUIVOS
+worker.js: substitui o código inteiro do Worker atual. O painel /admin já está embutido nele.
+app.js: substitui o app.js público. Mantém os IDs e as classes do seu index.html e style.css.
+schema.sql: cria duas tabelas exclusivas do guia. Não altera nem apaga tabelas antigas.
+
+INSTALAÇÃO (faça uma cópia dos arquivos antigos primeiro)
+1. No Cloudflare, abra Armazenamento e bancos de dados > D1 > preco-na-mao-db > Console. Cole o conteúdo de schema.sql e execute. Se o console exigir uma instrução por vez, execute cada trecho encerrado por ponto e vírgula separadamente.
+2. Abra Workers e Pages > preco-na-mao > Configurações > Variáveis e segredos. Adicione ADMIN_PASSWORD, do tipo Segredo, com uma senha exclusiva de pelo menos 16 caracteres. Escolha a senha você mesmo. Não a coloque no app.js, HTML ou chat. Confirme a vinculação D1 chamada DB.
+3. Em Editar código, substitua o Worker inteiro por worker.js deste pacote e publique.
+4. No repositório/projeto que publica os arquivos do site, substitua apenas app.js pelo novo arquivo. Mantenha index.html, style.css, manifest.json e os demais arquivos. Publique a atualização dos arquivos estáticos pelo mesmo método usado anteriormente.
+5. Garanta que o Worker execute antes dos arquivos estáticos em /api/* e /admin. Se o projeto usa wrangler.jsonc, mescle dentro do objeto assets existente:
+   "run_worker_first": ["/api/*", "/admin", "/admin/*"]
+   Preserve assets.directory, assets.binding ASSETS e todas as demais configurações. Não substitua sua configuração completa por esse trecho. Se não encontrar onde configurar, envie o arquivo wrangler.jsonc ou wrangler.toml (sem segredos) para ajustar.
+6. Abra https://vpcompras.com/api/guide. Deve aparecer um JSON com companies, offers, coupons e infos. Se aparecer HTML, a requisição está indo para os arquivos estáticos: confira o passo 5. Se aparecer erro de tabelas, confira o passo 1.
+7. Abra https://vpcompras.com/admin e entre com a senha definida no passo 2.
+8. Cadastre uma empresa com Publicado no guia marcado. Confira o site em outra aba. Edite, oculte e confira novamente. Cadastre ofertas, cupons e informativos pelas abas correspondentes.
+
+USO
+- WhatsApp: 55 + DDD + número, por exemplo 5527999999999.
+- Fotos: cole um link HTTPS direto e público para a imagem. Esta versão não faz upload de arquivos. Fotos hospedadas em serviços que bloqueiam acesso externo podem não aparecer.
+- Marque Empresa em destaque para exibir na página inicial. O texto de destaque é opcional.
+- Desmarque Publicado no guia para ocultar sem excluir.
+- Ofertas, cupons e informativos com data final deixam de aparecer após essa data, pelo horário de São Paulo. Sem data final, continuam publicados.
+- O botão Ver empresa abre os detalhes cadastrados, endereço, horário e contatos.
+- O banco começa sem empresas: os cadastros fictícios da versão anterior foram removidos. Cadastre apenas empresas, cupons e informações reais confirmadas.
+- Para anunciar abre Informativos. Você pode publicar nessa seção o contato comercial do guia, pois nenhum telefone de atendimento foi fornecido.
+- Entre diretamente em /admin ou pelo link Área administrativa no rodapé.
+
+LOGIN
+Sessão de até 8 horas, cookie Secure/HttpOnly/SameSite Strict. Apenas as rotas de leitura pública podem ser acessadas sem login. Há limite persistente de dez tentativas por IP a cada 15 minutos. Depois de trocar ADMIN_PASSWORD as sessões anteriores deixam de funcionar. Use HTTPS.
+
+CACHE E PUBLICAÇÃO
+O HTML e app.js do painel não armazenam cadastros em localStorage. Os dados vêm do D1. Se houver service worker antigo, ele deve ignorar /api/* e /admin, sem servir respostas antigas dessas rotas. Atualize também a versão do cache de arquivos estáticos, se houver. O script público recarrega os dados ao abrir a página ou voltar à aba; não faz atualização instantânea em abas continuamente abertas.
+Como o projeto usa repositório Git, mantenha worker.js e as configurações também no repositório usado no deploy. Uma publicação futura do código antigo pode sobrescrever a edição feita no painel Cloudflare.
+
+VALIDAÇÃO
+Verificações locais de sintaxe, regras de acesso e operações CRUD acompanham o desenvolvimento. A implantação no seu Cloudflare e o teste no domínio dependem dos passos acima. Os arquivos index.html e style.css são os seus atuais e não estão incluídos neste pacote.

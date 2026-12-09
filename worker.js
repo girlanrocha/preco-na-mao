@@ -1,94 +1,81 @@
-// ========================================
-// VP COMPRAS - GUIA COMERCIAL
-// Cloudflare Worker - ES Module
-// ========================================
-//
-// Esta versão substitui temporariamente o backend antigo
-// de login, preços, pontos e confirmações.
-//
-// O novo VP Compras funciona inicialmente como
-// Guia Comercial público.
-//
-// O binding ASSETS é usado para servir:
-// - index.html
-// - style.css
-// - app.js
-// - manifest.json
-// - ícones e demais arquivos estáticos
-//
-// O banco D1 pode continuar configurado no Cloudflare.
-// Ele será reutilizado posteriormente no painel administrativo.
-// ========================================
-
-export default {
-  async fetch(request, env) {
-    try {
-      return await env.ASSETS.fetch(request);
-    } catch (error) {
-      console.error("Erro ao carregar VP Compras:", error);
-
-      return new Response(
-        `<!doctype html>
-        <html lang="pt-BR">
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-          <title>VP Compras</title>
-          <style>
-            body {
-              margin: 0;
-              min-height: 100vh;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              padding: 20px;
-              box-sizing: border-box;
-              font-family: Arial, Helvetica, sans-serif;
-              background: #f5f8fc;
-              color: #172033;
-            }
-
-            .box {
-              width: 100%;
-              max-width: 480px;
-              padding: 32px 24px;
-              background: #ffffff;
-              border-radius: 22px;
-              text-align: center;
-              box-shadow: 0 10px 30px rgba(0, 0, 0, .08);
-            }
-
-            h1 {
-              margin: 0 0 12px;
-              color: #075ed1;
-            }
-
-            p {
-              margin: 0;
-              line-height: 1.6;
-              color: #667085;
-            }
-          </style>
-        </head>
-
-        <body>
-          <div class="box">
-            <h1>VP Compras</h1>
-            <p>
-              Não foi possível carregar o Guia Comercial.
-              Tente novamente em alguns instantes.
-            </p>
-          </div>
-        </body>
-        </html>`,
-        {
-          status: 500,
-          headers: {
-            "Content-Type": "text/html; charset=UTF-8",
-            "Cache-Control": "no-store"
-          }
-        }
-      );
-    }
-  }
-};
+const ADMIN_HTML="<!doctype html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Painel | VP Compras</title><style>\n*{box-sizing:border-box}body{margin:0;background:#f3f7fc;color:#12213a;font:16px Arial}header{background:#075ed1;color:white;padding:20px}header div,main{max-width:1000px;margin:auto}header div{display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:24px}main{padding:20px}button,a,input,textarea,select{font:inherit}button,.link{background:#075ed1;color:white;border:0;border-radius:9px;padding:12px;cursor:pointer;text-decoration:none}a{color:#075ed1}input,select,textarea{width:100%;border:1px solid #bac9dc;border-radius:8px;padding:12px;margin:7px 0 16px}textarea{min-height:110px}label{display:block}label:has([type=checkbox]){display:flex;gap:10px;align-items:center;margin:15px 0}input[type=checkbox]{width:auto;margin:0}section,article{background:white;padding:20px;border:1px solid #dce5ef;border-radius:14px;margin-bottom:15px}.tabs,.actions{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:18px}.tabs button{background:white;color:#075ed1;border:1px solid #075ed1}.tabs button.on{background:#075ed1;color:white}.muted{color:#667085}.danger{background:#b42318}.secondary{background:#e5edfa;color:#12213a}[hidden]{display:none!important}#status{position:sticky;top:0;z-index:10;background:#fff4d5;padding:12px;border-radius:8px;margin-bottom:12px}#login{max-width:450px;margin:30px auto}#rows{display:grid;gap:10px}article h3{margin:0 0 8px}.row-actions{display:flex;gap:8px;margin-top:15px}header a{color:white}@media(min-width:700px){#fields{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}}\n</style><header><div><h1>VP Compras · Administração</h1><a href=\"/\">Ver guia</a></div></header><main><div id=\"status\" role=\"status\" aria-live=\"polite\" hidden></div><section id=\"login\"><h2>Entrar no painel</h2><p class=\"muted\">Gerencie o guia comercial e as publicações.</p><form id=\"loginForm\"><label>Senha administrativa<input id=\"password\" type=\"password\" autocomplete=\"current-password\" required></label><button>Entrar</button></form></section><div id=\"panel\" hidden><div class=\"actions\"><button id=\"new\">Novo cadastro</button><button id=\"logout\" class=\"secondary\">Sair</button></div><nav class=\"tabs\" id=\"tabs\" aria-label=\"Seções\"></nav><section id=\"editor\" hidden><h2 id=\"editorTitle\"></h2><form id=\"recordForm\"><div id=\"fields\"></div><div class=\"actions\"><button id=\"save\">Salvar cadastro</button><button type=\"button\" id=\"cancel\" class=\"secondary\">Cancelar</button></div></form></section><div id=\"rows\"></div></div></main><script>\nconst $=s=>document.querySelector(s);const labels={companies:'Empresas',offers:'Ofertas',coupons:'Cupons',infos:'Informativos'};\nconst schemas={companies:[['name','Nome da empresa *'],['cat','Categoria *','select'],['city','Cidade *'],['icon','Emoji'],['desc','Descrição','textarea'],['wa','WhatsApp (55 + DDD + número)'],['image','Link HTTPS da foto','url'],['address','Endereço'],['hours','Horário de atendimento'],['instagram','Link do Instagram','url'],['badge','Texto de destaque'],['featured','Empresa em destaque','checkbox']],offers:[['title','Título *'],['company','Empresa *'],['desc','Descrição','textarea'],['image','Link HTTPS da imagem','url'],['validUntil','Válido até (opcional)','date']],coupons:[['value','Benefício (ex.: 10% OFF) *'],['company','Empresa *'],['code','Código do cupom *'],['desc','Regras e condições','textarea'],['validUntil','Válido até (opcional)','date']],infos:[['title','Título *'],['desc','Informação confirmada *','textarea'],['validUntil','Exibir até (opcional)','date']]};\nlet records=[],kind='companies',editing=null,busy=false;\nfunction message(s){$('#status').textContent=s;$('#status').hidden=!s}\nasync function api(path,method='GET',data){let response;try{response=await fetch('/api/admin/'+path,{method,credentials:'same-origin',headers:{'Content-Type':'application/json','X-VP-Admin':'1'},body:data?JSON.stringify(data):undefined})}catch{throw Error('Sem conexão. Tente novamente.')}const result=await response.json().catch(()=>({error:'Resposta inválida do servidor.'}));if(response.status===401){$('#panel').hidden=true;$('#login').hidden=false}if(!response.ok)throw Error(result.error||'Falha na operação.');return result}\nfunction button(text,fn,className=''){const b=document.createElement('button');b.textContent=text;b.className=className;b.onclick=fn;return b}\nfunction render(){const tabs=$('#tabs');tabs.replaceChildren();for(const [k,label]of Object.entries(labels))tabs.append(button(label,()=>{kind=k;$('#editor').hidden=true;render()},kind===k?'on':''));const rows=$('#rows');rows.replaceChildren();const selected=records.filter(r=>r.kind===kind);if(!selected.length){const p=document.createElement('p');p.textContent='Nenhum cadastro nesta seção. Clique em Novo cadastro.';rows.append(p)}for(const r of selected){const article=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p'),actions=document.createElement('div');h.textContent=r.name||r.title||r.company;p.textContent=[r.city||r.company,r.active?'Publicado':'Oculto',r.featured?'Em destaque':''].filter(Boolean).join(' · ');actions.className='row-actions';actions.append(button('Editar',()=>edit(r)),button('Excluir',async()=>{if(!confirm('Excluir este cadastro?'))return;try{await api('records/'+kind+'/'+r.id,'DELETE');await refresh();message('Cadastro excluído.')}catch(e){message(e.message)}},'danger'));article.append(h,p,actions);rows.append(article)}}\nfunction edit(record=null){editing=record;const container=$('#fields');container.replaceChildren();for(const [name,label,type='text']of [...schemas[kind],['active','Publicado no guia','checkbox']]){const wrap=document.createElement('label');const caption=document.createElement('span');caption.textContent=label;let input;if(type==='textarea')input=document.createElement('textarea');else if(type==='select'){input=document.createElement('select');for(const cat of ['Mercados','Farmácias','Alimentação','Combustíveis','Construção','Beleza','Saúde','Serviços','Lojas','Outros']){const option=document.createElement('option');option.value=cat;option.textContent=cat;input.append(option)}}else{input=document.createElement('input');input.type=type}input.name=name;if(type==='checkbox'){input.checked=record?record[name]===true:name==='active'}else{input.value=record?.[name]||'';input.required=label.includes('*');input.maxLength=name==='desc'?3000:name==='image'?2000:300}wrap.append(caption,input);container.append(wrap)}$('#editorTitle').textContent=(record?'Editar: ':'Novo cadastro: ')+labels[kind];$('#editor').hidden=false;$('#editor').scrollIntoView({behavior:'smooth'});container.querySelector('input,select,textarea')?.focus()}\nasync function refresh(){records=await api('records');$('#login').hidden=true;$('#panel').hidden=false;render()}\n$('#loginForm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const btn=e.submitter;btn.disabled=true;try{await api('login','POST',{password:$('#password').value});$('#password').value='';await refresh();message('Bem-vindo ao painel.')}catch(e){message(e.message)}finally{busy=false;btn.disabled=false}};\n$('#recordForm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;$('#save').disabled=true;try{const data={};for(const input of $('#fields').querySelectorAll('input,textarea,select'))data[input.name]=input.type==='checkbox'?input.checked:input.value;await api('records/'+kind+(editing?'/'+editing.id:''),editing?'PUT':'POST',data);$('#editor').hidden=true;await refresh();message('Salvo. O cadastro já está disponível no guia.')}catch(e){message(e.message)}finally{busy=false;$('#save').disabled=false}};\n$('#new').onclick=()=>edit();$('#cancel').onclick=()=>$('#editor').hidden=true;$('#logout').onclick=async()=>{try{await api('logout','POST');records=[];$('#panel').hidden=true;$('#login').hidden=false;message('Você saiu do painel.')}catch(e){message(e.message)}};refresh().catch(e=>{if(!e.message.includes('Entre no painel'))message(e.message)});\n</script></html>\n";
+const kinds=['companies','offers','coupons','infos'];
+const categories=['Mercados','Farmácias','Alimentação','Combustíveis','Construção','Beleza','Saúde','Serviços','Lojas','Outros'];
+const enc=new TextEncoder();
+const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'};
+function json(data,status=200,extra={}){return new Response(JSON.stringify(data),{status,headers:{...headers,'Content-Type':'application/json; charset=utf-8',...extra}})}
+async function key(secret){return crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign','verify'])}
+function hex(buffer){return [...new Uint8Array(buffer)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+async function sign(value,secret){return hex(await crypto.subtle.sign('HMAC',await key(secret),enc.encode(value)))}
+async function equal(a,b,secret){return await sign(a,secret)===await sign(b,secret)}
+async function authenticated(request,env){
+ const token=(request.headers.get('Cookie')||'').split(';').map(v=>v.trim()).find(v=>v.startsWith('__Host-vp_admin='))?.slice(16);
+ if(!token)return false;
+ const [expires,nonce,mac,...extra]=token.split('.');
+ if(extra.length||!/^\d+$/.test(expires||'')||!/^\w{32}$/.test(nonce||'')||!/^[a-f0-9]{64}$/.test(mac||''))return false;
+ if(Number(expires)<=Date.now()||Number(expires)>Date.now()+8*3600000)return false;
+ return equal(mac,await sign(`${expires}.${nonce}`,env.ADMIN_PASSWORD),env.ADMIN_PASSWORD);
+}
+async function body(request){
+ if(!request.headers.get('Content-Type')?.startsWith('application/json'))throw new Error('Envie dados em JSON.');
+ const reader=request.body?.getReader();if(!reader)throw new Error('Dados ausentes.');
+ let size=0,chunks=[];while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>24000){await reader.cancel();throw new Error('Conteúdo muito grande.');}chunks.push(value)}
+ const bytes=new Uint8Array(size);let pos=0;for(const c of chunks){bytes.set(c,pos);pos+=c.length}return JSON.parse(new TextDecoder().decode(bytes));
+}
+function clean(kind,data){
+ const fields={companies:['name','cat','icon','city','desc','wa','badge','image','address','hours','instagram'],offers:['title','company','desc','image','validUntil'],coupons:['value','company','code','desc','validUntil'],infos:['title','desc','validUntil']}[kind];
+ const result={};for(const field of fields){const v=data[field]??'';if(typeof v!=='string')throw new Error('Campo inválido.');result[field]=v.trim();if(result[field].length>(field==='desc'?3000:field==='image'?2000:300))throw new Error('Texto muito longo.');}
+ const required={companies:['name','cat','city'],offers:['title','company'],coupons:['value','company','code'],infos:['title','desc']}[kind];
+ for(const field of required)if(!result[field])throw new Error('Preencha os campos obrigatórios.');
+ for(const field of ['image','instagram'])if(result[field]){let url;try{url=new URL(result[field])}catch{throw new Error('Informe um endereço HTTPS válido.')}if(url.protocol!=='https:')throw new Error('Use endereços HTTPS.');}
+ if(kind==='companies'){
+  if(!categories.includes(result.cat))throw new Error('Categoria inválida.');
+  if(result.wa){result.wa=result.wa.replace(/\D/g,'');if(!/^55\d{10,11}$/.test(result.wa))throw new Error('WhatsApp: use 55 + DDD + número.');}
+  result.featured=data.featured===true;
+ }
+ if(result.validUntil&&!/^\d{4}-\d{2}-\d{2}$/.test(result.validUntil))throw new Error('Data inválida.');
+ result.active=data.active!==false;return result;
+}
+export default {async fetch(request,env){
+ const url=new URL(request.url),path=url.pathname;
+ try{
+ if(path==='/admin'||path==='/admin/')return new Response(ADMIN_HTML,{headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"}});
+ if(!path.startsWith('/api/'))return await env.ASSETS.fetch(request);
+ if(!env.DB)return json({error:'Vinculação DB não configurada.'},503);
+ if(path==='/api/guide'&&request.method==='GET'){
+  const {results}=await env.DB.prepare('SELECT id, kind, document FROM vp_guide_records ORDER BY updated_at DESC, id').all();
+  const data=Object.fromEntries(kinds.map(k=>[k,[]]));const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  for(const row of results){const doc=JSON.parse(row.document);if(doc.active===false||doc.validUntil&&doc.validUntil<today)continue;data[row.kind]?.push({...doc,id:row.id});}return json(data);
+ }
+ if(!path.startsWith('/api/admin/'))return json({error:'Rota não encontrada.'},404);
+ if(!env.ADMIN_PASSWORD||env.ADMIN_PASSWORD.length<16)return json({error:'Configure o segredo ADMIN_PASSWORD com pelo menos 16 caracteres.'},503);
+ if(!['GET','POST','PUT','DELETE'].includes(request.method))return json({error:'Método não permitido.'},405);
+ if(request.method!=='GET'&&(request.headers.get('Origin')!==url.origin||request.headers.get('X-VP-Admin')!=='1'))return json({error:'Origem não autorizada.'},403);
+ if(path==='/api/admin/login'&&request.method==='POST'){
+  const ip=request.headers.get('CF-Connecting-IP')||'local';const ipHash=await sign(ip,env.ADMIN_PASSWORD);const now=Date.now();
+  await env.DB.prepare('DELETE FROM vp_admin_attempts WHERE started_at < ?').bind(now-900000).run();
+  await env.DB.prepare('INSERT INTO vp_admin_attempts(ip_hash,started_at,attempts) VALUES(?,?,1) ON CONFLICT(ip_hash) DO UPDATE SET attempts=attempts+1').bind(ipHash,now).run();
+  const rate=await env.DB.prepare('SELECT attempts FROM vp_admin_attempts WHERE ip_hash=?').bind(ipHash).first();
+  if(rate.attempts>10)return json({error:'Muitas tentativas. Aguarde 15 minutos.'},429);
+  const data=await body(request);
+  if(typeof data.password!=='string'||!await equal(data.password,env.ADMIN_PASSWORD,env.ADMIN_PASSWORD))return json({error:'Senha incorreta.'},401);
+  const expires=now+8*3600000,nonce=crypto.randomUUID().replaceAll('-',''),payload=`${expires}.${nonce}`;
+  return json({ok:true},200,{'Set-Cookie':`__Host-vp_admin=${payload}.${await sign(payload,env.ADMIN_PASSWORD)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800`});
+ }
+ if(!await authenticated(request,env))return json({error:'Entre no painel para continuar.'},401);
+ if(path==='/api/admin/logout'&&request.method==='POST')return json({ok:true},200,{'Set-Cookie':'__Host-vp_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'});
+ if(path==='/api/admin/records'&&request.method==='GET'){
+  const {results}=await env.DB.prepare('SELECT id, kind, document FROM vp_guide_records ORDER BY updated_at DESC, id').all();return json(results.map(r=>({...JSON.parse(r.document),id:r.id,kind:r.kind})));
+ }
+ const match=path.match(/^\/api\/admin\/records\/(companies|offers|coupons|infos)(?:\/([a-f0-9-]{36}))?$/);
+ if(!match)return json({error:'Rota não encontrada.'},404);
+ const [,kind,id]=match;
+ if(!id&&request.method==='POST'){let data;try{data=clean(kind,await body(request))}catch(e){return json({error:e.message},400)}const newId=crypto.randomUUID();await env.DB.prepare('INSERT INTO vp_guide_records(id,kind,document,updated_at) VALUES(?,?,?,?)').bind(newId,kind,JSON.stringify(data),Date.now()).run();return json({id:newId,...data},201)}
+ if(id&&['PUT','DELETE'].includes(request.method)){
+  const exists=await env.DB.prepare('SELECT id FROM vp_guide_records WHERE id=? AND kind=?').bind(id,kind).first();if(!exists)return json({error:'Cadastro não encontrado.'},404);
+  if(request.method==='DELETE'){await env.DB.prepare('DELETE FROM vp_guide_records WHERE id=? AND kind=?').bind(id,kind).run();return json({ok:true})}
+  let data;try{data=clean(kind,await body(request))}catch(e){return json({error:e.message},400)}await env.DB.prepare('UPDATE vp_guide_records SET document=?,updated_at=? WHERE id=? AND kind=?').bind(JSON.stringify(data),Date.now(),id,kind).run();return json({id,...data});
+ }
+ return json({error:'Método não permitido.'},405);
+ }catch(error){console.error('VP Compras:',error.message);return json({error:'Não foi possível concluir. Confira se as tabelas do guia foram criadas e tente novamente.'},500)}
+}};
