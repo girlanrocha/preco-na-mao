@@ -13,3 +13,5 @@ node_modules/
 tests/
 .env*
 .dev.vars*
+.git/
+.wrangler/
